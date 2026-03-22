@@ -7,6 +7,8 @@ This project was built and tested against a real `DC310Pro` on macOS using the r
 ## Highlights
 
 - Native macOS UI in `SwiftUI`
+- Dual UI language: French / English
+- Automatic language selection from macOS, with manual override inside the app
 - USB serial communication at `115200 8N1`
 - Automatic serial port discovery with preferred-port selection
 - Real-time control of:
@@ -117,6 +119,19 @@ Run:
 ```bash
 swift run
 ```
+
+Create a release `.app`, zip it, and install it into `Applications`:
+
+```bash
+./scripts/package_app.sh
+```
+
+The script will:
+
+- build the app in release mode
+- generate `dist/KiprimControl.app`
+- generate `dist/KiprimControl.app.zip`
+- install the app into `/Applications` when possible, otherwise `~/Applications`
 
 ## Project Structure
 

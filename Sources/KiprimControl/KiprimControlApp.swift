@@ -26,6 +26,10 @@ struct ContentView: View {
     @State private var selectedMultimeterFunction = ""
     @State private var multimeterFollowLive = true
 
+    private func t(_ french: String, _ english: String) -> String {
+        model.t(french, english)
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let compact = proxy.size.width < 1500
@@ -114,7 +118,7 @@ struct ContentView: View {
                         .font(.system(size: compact ? 34 : 38, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
 
-                    Text("Cockpit alimentation + multimètre pour macOS")
+                    Text(t("Cockpit alimentation + multimètre pour macOS", "Bench power supply + multimeter cockpit for macOS"))
                         .font(.headline)
                         .foregroundStyle(Color.white.opacity(0.76))
                 }
@@ -130,14 +134,14 @@ struct ContentView: View {
                         Button {
                             model.refreshPorts()
                         } label: {
-                            Label("Actualiser", systemImage: "arrow.clockwise")
+                            Label(t("Actualiser", "Refresh"), systemImage: "arrow.clockwise")
                         }
                         .buttonStyle(GhostButtonStyle())
 
                         Button {
                             Task { await model.setOutput(enabled: false) }
                         } label: {
-                            Label("Kill", systemImage: "power.circle.fill")
+                        Label(t("Kill", "Kill"), systemImage: "power.circle.fill")
                         }
                         .buttonStyle(EmergencyButtonStyle())
                         .disabled(!model.isConnected || model.isBusy)
@@ -146,12 +150,12 @@ struct ContentView: View {
             }
 
             HStack(spacing: 8) {
-                StatusPill(text: model.isConnected ? "Liaison active" : "Hors ligne", tint: model.isConnected ? AppPalette.success : AppPalette.danger, foreground: .white)
-                StatusPill(text: model.outputEnabled ? "Sortie ON" : "Sortie OFF", tint: model.outputEnabled ? AppPalette.warning : AppPalette.panelChrome, foreground: .white)
+                StatusPill(text: model.isConnected ? t("Liaison active", "Link active") : t("Hors ligne", "Offline"), tint: model.isConnected ? AppPalette.success : AppPalette.danger, foreground: .white)
+                StatusPill(text: model.outputEnabled ? t("Sortie ON", "Output ON") : t("Sortie OFF", "Output OFF"), tint: model.outputEnabled ? AppPalette.warning : AppPalette.panelChrome, foreground: .white)
                 StatusPill(text: model.operatingModeText, tint: AppPalette.panelChrome, foreground: .white)
-                StatusPill(text: model.protectionOVP ? "OVP" : "OVP OK", tint: model.protectionOVP ? AppPalette.danger : AppPalette.panelChrome, foreground: .white)
-                StatusPill(text: model.protectionOCP ? "OCP" : "OCP OK", tint: model.protectionOCP ? AppPalette.danger : AppPalette.panelChrome, foreground: .white)
-                StatusPill(text: model.protectionOTP ? "OTP" : "OTP OK", tint: model.protectionOTP ? AppPalette.danger : AppPalette.panelChrome, foreground: .white)
+                StatusPill(text: model.protectionOVP ? "OVP" : t("OVP OK", "OVP OK"), tint: model.protectionOVP ? AppPalette.danger : AppPalette.panelChrome, foreground: .white)
+                StatusPill(text: model.protectionOCP ? "OCP" : t("OCP OK", "OCP OK"), tint: model.protectionOCP ? AppPalette.danger : AppPalette.panelChrome, foreground: .white)
+                StatusPill(text: model.protectionOTP ? "OTP" : t("OTP OK", "OTP OK"), tint: model.protectionOTP ? AppPalette.danger : AppPalette.panelChrome, foreground: .white)
             }
 
         }
@@ -184,7 +188,7 @@ struct ContentView: View {
     }
 
     private var connectionPanel: some View {
-        InstrumentCard(title: "Connexion", icon: "cable.connector", style: .light) {
+        InstrumentCard(title: t("Connexion", "Connection"), icon: "cable.connector", style: .light) {
             VStack(alignment: .leading, spacing: 10) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -196,7 +200,7 @@ struct ContentView: View {
                             Text(model.connectionSummary)
                                 .font(.system(.body, design: .monospaced))
                                 .foregroundStyle(AppPalette.textPrimary)
-                            Text(model.identity.isEmpty ? "Aucune identification" : model.identity)
+                            Text(model.identity.isEmpty ? t("Aucune identification", "No identification") : model.identity)
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(AppPalette.textMuted)
                                 .lineLimit(1)
@@ -210,12 +214,12 @@ struct ContentView: View {
 
                 if connectionExpanded {
                     VStack(alignment: .leading, spacing: 12) {
-                        LabeledValue(label: "Port préféré", value: model.selectedPort.isEmpty ? "Aucun" : model.selectedPort, monospace: true)
+                        LabeledValue(label: t("Port préféré", "Preferred port"), value: model.selectedPort.isEmpty ? t("Aucun", "None") : model.selectedPort, monospace: true)
 
                         VStack(alignment: .leading, spacing: 6) {
-                            sectionLabel("Port série")
-                            Picker("Port série", selection: $model.selectedPort) {
-                                Text("Sélectionner un port").tag("")
+                            sectionLabel(t("Port série", "Serial port"))
+                            Picker(t("Port série", "Serial port"), selection: $model.selectedPort) {
+                                Text(t("Sélectionner un port", "Select a port")).tag("")
                                 ForEach(model.availablePorts, id: \.self) { port in
                                     Text(port).tag(port)
                                 }
@@ -233,35 +237,55 @@ struct ContentView: View {
                             )
                         }
 
+                        VStack(alignment: .leading, spacing: 6) {
+                            sectionLabel(t("Langue UI", "UI language"))
+                            Picker(t("Langue UI", "UI language"), selection: $model.languagePreference) {
+                                ForEach(AppLanguagePreference.allCases) { preference in
+                                    Text(model.languagePreferenceTitle(preference)).tag(preference)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background(AppPalette.inputFill)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(AppPalette.border, lineWidth: 1)
+                            )
+                        }
+
                         HStack(spacing: 8) {
-                            Button("Connexion") {
+                            Button(t("Connexion", "Connect")) {
                                 Task { await model.connect() }
                             }
                             .buttonStyle(PrimaryButtonStyle())
                             .disabled(model.selectedPort.isEmpty || model.isConnected || model.isBusy)
 
-                            Button("Déconnexion") {
+                            Button(t("Déconnexion", "Disconnect")) {
                                 Task { await model.disconnect() }
                             }
                             .buttonStyle(SoftButtonStyle())
                             .disabled(!model.isConnected)
                         }
 
-                        LabeledValue(label: "Identification", value: model.identity.isEmpty ? "Non lue" : model.identity, monospace: true)
+                        LabeledValue(label: t("Identification", "Identification"), value: model.identity.isEmpty ? t("Non lue", "Not read") : model.identity, monospace: true)
 
                         DisclosureGroup(isExpanded: $featuresExpanded) {
                             VStack(alignment: .leading, spacing: 8) {
-                                FeatureBullet("Pilotage live tension/courant par champ + slider")
-                                FeatureBullet("Output ON/OFF et kill rapide")
-                                FeatureBullet("OVP/OCP pilotables")
-                                FeatureBullet("Mesures groupées via MEAS:ALL / MEAS:ALL:INFO")
-                                FeatureBullet("Historique live/pause avec défilement")
-                                FeatureBullet("Presets logiciels M1-M4 persistant côté app")
-                                FeatureBullet("Console SCPI pour extensions firmware")
+                                FeatureBullet(t("Pilotage live tension/courant par champ + slider", "Live voltage/current control with fields and sliders"))
+                                FeatureBullet(t("Output ON/OFF et kill rapide", "Output ON/OFF and quick kill"))
+                                FeatureBullet(t("OVP/OCP pilotable", "OVP/OCP control"))
+                                FeatureBullet(t("Mesures groupées via MEAS:ALL / MEAS:ALL:INFO", "Grouped measurements via MEAS:ALL / MEAS:ALL:INFO"))
+                                FeatureBullet(t("Historique live/pause avec défilement", "Live/pause history with scrolling"))
+                                FeatureBullet(t("Presets logiciels M1-M4 persistants", "Persistent software presets M1-M4"))
+                                FeatureBullet(t("Console SCPI pour extensions firmware", "SCPI console for firmware extensions"))
                             }
                             .padding(.top, 8)
                         } label: {
-                            Text("Fonctions disponibles")
+                            Text(t("Fonctions disponibles", "Available features"))
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(AppPalette.textPrimary)
                         }
@@ -273,10 +297,10 @@ struct ContentView: View {
     }
 
     private var sourcePanel: some View {
-        InstrumentCard(title: "Source", icon: "slider.horizontal.below.square.filled.and.square", style: .light) {
+        InstrumentCard(title: t("Source", "Source"), icon: "slider.horizontal.below.square.filled.and.square", style: .light) {
             VStack(alignment: .leading, spacing: 14) {
                 LiveSourceControl(
-                    title: "Tension",
+                    title: t("Tension", "Voltage"),
                     readback: model.programmedVoltageText,
                     sliderValue: Binding(
                         get: { model.voltageSliderValue },
@@ -295,7 +319,7 @@ struct ContentView: View {
                 )
 
                 LiveSourceControl(
-                    title: "Courant",
+                    title: t("Courant", "Current"),
                     readback: model.programmedCurrentText,
                     sliderValue: Binding(
                         get: { model.currentSliderValue },
@@ -325,10 +349,10 @@ struct ContentView: View {
     }
 
     private var protectionPresetPanel: some View {
-        InstrumentCard(title: "Protections + Presets", icon: "memorychip", style: .light) {
+        InstrumentCard(title: t("Protections + Presets", "Protections + Presets"), icon: "memorychip", style: .light) {
             VStack(alignment: .leading, spacing: 14) {
                 collapseRow(
-                    title: "OVP \(model.voltageLimitText) • OCP \(model.currentLimitText) • \(model.presets.count) presets",
+                    title: "OVP \(model.voltageLimitText) • OCP \(model.currentLimitText) • \(model.presets.count) \(t("presets", "presets"))",
                     expanded: $presetsExpanded
                 )
 
@@ -374,8 +398,8 @@ struct ContentView: View {
 
                         Divider().overlay(AppPalette.border)
 
-                        sectionLabel("Presets app M1-M4")
-                        Text("La banque matérielle M1-M4 n'est pas exposée proprement en SCPI sur ce firmware. Ces presets sont le miroir logiciel de l'app.")
+                        sectionLabel(t("Presets app M1-M4", "App presets M1-M4"))
+                        Text(t("La banque matérielle M1-M4 n'est pas exposée proprement en SCPI sur ce firmware. Ces presets sont le miroir logiciel de l'app.", "The hardware M1-M4 bank is not properly exposed over SCPI on this firmware. These presets are the app-side software mirror."))
                             .font(.footnote)
                             .foregroundStyle(AppPalette.textMuted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -397,17 +421,17 @@ struct ContentView: View {
     }
 
     private var automationPanel: some View {
-        InstrumentCard(title: "Automatisations", icon: "timer", style: .light) {
+        InstrumentCard(title: t("Automatisations", "Automations"), icon: "timer", style: .light) {
             VStack(alignment: .leading, spacing: 12) {
                 collapseRow(
-                    title: "\(model.automationRunning ? "Script en cours" : "Script local") • \(model.automationStatus)",
+                    title: "\(model.automationRunning ? t("Script en cours", "Script running") : t("Script local", "Local script")) • \(model.automationStatus)",
                     expanded: $automationExpanded
                 )
 
                 if automationExpanded {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 8) {
-                            Text("Script séquentiel avec timer.")
+                            Text(t("Script séquentiel avec timer.", "Sequential timer-based script."))
                                 .font(.footnote)
                                 .foregroundStyle(AppPalette.textMuted)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -433,13 +457,13 @@ struct ContentView: View {
                             .help(automationCommandsHelp)
 
                         HStack(spacing: 8) {
-                            Button("Lancer") {
+                            Button(t("Lancer", "Run")) {
                                 model.startAutomationScript()
                             }
                             .buttonStyle(PrimaryButtonStyle())
                             .disabled(!model.isConnected || model.automationRunning)
 
-                            Button("Stop") {
+                            Button(t("Stop", "Stop")) {
                                 model.stopAutomationScript()
                             }
                             .buttonStyle(SoftButtonStyle())
@@ -459,10 +483,10 @@ struct ContentView: View {
     }
 
     private var scpiConsolePanel: some View {
-        InstrumentCard(title: "Console SCPI", icon: "terminal", style: .light) {
+        InstrumentCard(title: t("Console SCPI", "SCPI console"), icon: "terminal", style: .light) {
             VStack(alignment: .leading, spacing: 12) {
                 collapseRow(
-                    title: "\(model.isConnected ? "Lien actif" : "Hors ligne") • \(model.scpiTranscript.count) lignes",
+                    title: "\(model.isConnected ? t("Lien actif", "Active link") : t("Hors ligne", "Offline")) • \(model.scpiTranscript.count) \(t("lignes", "lines"))",
                     expanded: $scpiExpanded
                 )
 
@@ -484,7 +508,7 @@ struct ContentView: View {
                         }
 
                         HStack(spacing: 8) {
-                            TextField("Commande SCPI...", text: $model.scpiCommandInput)
+                            TextField(t("Commande SCPI...", "SCPI command..."), text: $model.scpiCommandInput)
                                 .textFieldStyle(.plain)
                                 .font(.system(.body, design: .monospaced))
                                 .padding(.horizontal, 12)
@@ -496,7 +520,7 @@ struct ContentView: View {
                                         .stroke(AppPalette.border, lineWidth: 1)
                                 )
 
-                            Button("Envoyer") {
+                            Button(t("Envoyer", "Send")) {
                                 Task { await model.sendSCPICommand() }
                             }
                             .buttonStyle(PrimaryButtonStyle())
@@ -519,17 +543,17 @@ struct ContentView: View {
     }
 
     private func chartsPanel(compact: Bool) -> some View {
-        InstrumentCard(title: "Historique labo", icon: "chart.xyaxis.line", style: .dark) {
+        InstrumentCard(title: t("Historique labo", "Lab history"), icon: "chart.xyaxis.line", style: .dark) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
-                    Text("Fenêtre")
+                    Text(t("Fenêtre", "Window"))
                         .font(.headline)
                         .foregroundStyle(AppPalette.darkText)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(HistoryWindow.allCases) { window in
-                                Button(window.rawValue) {
+                                Button(window.title(model.currentLanguage)) {
                                     model.historyWindow = window
                                 }
                                 .buttonStyle(TimeWindowButtonStyle(isSelected: model.historyWindow == window))
@@ -543,21 +567,21 @@ struct ContentView: View {
                     Button {
                         model.exportCSV()
                     } label: {
-                        Label("CSV", systemImage: "square.and.arrow.up")
+                        Label(t("CSV", "CSV"), systemImage: "square.and.arrow.up")
                     }
                     .buttonStyle(SoftDarkButtonStyle())
 
                     Button {
                         model.toggleGraphPause()
                     } label: {
-                        Label(model.graphsPaused ? "Reprendre live" : "Pause", systemImage: model.graphsPaused ? "play.fill" : "pause.fill")
+                        Label(model.graphsPaused ? t("Reprendre live", "Resume live") : t("Pause", "Pause"), systemImage: model.graphsPaused ? "play.fill" : "pause.fill")
                     }
                     .buttonStyle(SoftDarkButtonStyle())
                 }
 
                 if model.graphsPaused && model.maxHistoryOffset > 0 {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Défilement historique: -\(Int(model.historyOffsetSeconds)) s")
+                        Text("\(t("Défilement historique", "History offset")): -\(Int(model.historyOffsetSeconds)) s")
                             .font(.subheadline)
                             .foregroundStyle(AppPalette.scopeMuted)
                         Slider(
@@ -589,7 +613,7 @@ struct ContentView: View {
                 }
 
                 HStack(spacing: 10) {
-                    StatusPill(text: model.selectedPort.isEmpty ? "Port inconnu" : model.selectedPort, tint: AppPalette.scopePanel, foreground: AppPalette.darkText)
+                    StatusPill(text: model.selectedPort.isEmpty ? t("Port inconnu", "Unknown port") : model.selectedPort, tint: AppPalette.scopePanel, foreground: AppPalette.darkText)
                     StatusPill(text: firmwareLabel, tint: AppPalette.scopePanel, foreground: AppPalette.darkText)
                     StatusPill(text: model.multimeterModeTitle, tint: AppPalette.scopePanel, foreground: AppPalette.darkText)
                     StatusPill(text: model.lastRefreshText, tint: AppPalette.scopePanel, foreground: AppPalette.darkText)
@@ -599,7 +623,7 @@ struct ContentView: View {
     }
 
     private func multimeterPanel(compact: Bool) -> some View {
-        InstrumentCard(title: "Multimètre", icon: "waveform.badge.magnifyingglass", style: .light) {
+        InstrumentCard(title: t("Multimètre", "Multimeter"), icon: "waveform.badge.magnifyingglass", style: .light) {
             VStack(alignment: .leading, spacing: 14) {
                 multimeterTabs
 
@@ -648,8 +672,8 @@ struct ContentView: View {
 
     private var multimeterInfo: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionLabel("Mode multimètre")
-            Text(selectedMultimeterSession?.title ?? "Mode inconnu")
+            sectionLabel(t("Mode multimètre", "Multimeter mode"))
+            Text(selectedMultimeterSession?.title ?? t("Mode inconnu", "Unknown mode"))
                 .font(.system(size: 28, weight: .bold, design: .rounded))
                 .foregroundStyle(AppPalette.textPrimary)
 
@@ -664,12 +688,12 @@ struct ContentView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 8) {
-                StatusPill(text: model.multimeterFunction == effectiveMultimeterFunction ? "Mode actif" : "Historique session", tint: model.multimeterFunction == effectiveMultimeterFunction ? selectedMultimeterTint : AppPalette.fieldStrong, foreground: model.multimeterFunction == effectiveMultimeterFunction ? .white : AppPalette.textPrimary)
-                StatusPill(text: multimeterFollowLive ? "Suivi auto" : "Vue libre", tint: multimeterFollowLive ? AppPalette.accent : AppPalette.fieldStrong, foreground: multimeterFollowLive ? .white : AppPalette.textPrimary)
+                StatusPill(text: model.multimeterFunction == effectiveMultimeterFunction ? t("Mode actif", "Active mode") : t("Historique session", "Session history"), tint: model.multimeterFunction == effectiveMultimeterFunction ? selectedMultimeterTint : AppPalette.fieldStrong, foreground: model.multimeterFunction == effectiveMultimeterFunction ? .white : AppPalette.textPrimary)
+                StatusPill(text: multimeterFollowLive ? t("Suivi auto", "Auto follow") : t("Vue libre", "Manual view"), tint: multimeterFollowLive ? AppPalette.accent : AppPalette.fieldStrong, foreground: multimeterFollowLive ? .white : AppPalette.textPrimary)
             }
 
             HStack(spacing: 8) {
-                Button("Suivre mode actif") {
+                Button(t("Suivre mode actif", "Follow active mode")) {
                     multimeterFollowLive = true
                     if !model.multimeterFunction.isEmpty {
                         selectedMultimeterFunction = model.multimeterFunction
@@ -677,48 +701,48 @@ struct ContentView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle(compact: true))
 
-                Button("Exporter CSV") {
+                Button(t("Exporter CSV", "Export CSV")) {
                     model.exportMultimeterCSV(function: effectiveMultimeterFunction)
                 }
                 .buttonStyle(SoftButtonStyle())
             }
 
-            LabeledValue(label: "Fonction", value: effectiveMultimeterFunction, monospace: true)
-            LabeledValue(label: "Configuration", value: selectedMultimeterSession?.configuration.isEmpty == false ? (selectedMultimeterSession?.configuration ?? "") : "N/A", monospace: true)
-            LabeledValue(label: "Dernière lecture", value: selectedMultimeterLastSeenText, monospace: false)
-            LabeledValue(label: "Pilotage mode", value: model.multimeterRemoteControlText, monospace: false)
+            LabeledValue(label: t("Fonction", "Function"), value: effectiveMultimeterFunction, monospace: true)
+            LabeledValue(label: t("Configuration", "Configuration"), value: selectedMultimeterSession?.configuration.isEmpty == false ? (selectedMultimeterSession?.configuration ?? "") : t("N/D", "N/A"), monospace: true)
+            LabeledValue(label: t("Dernière lecture", "Last reading"), value: selectedMultimeterLastSeenText, monospace: false)
+            LabeledValue(label: t("Pilotage mode", "Mode control"), value: model.multimeterRemoteControlText, monospace: false)
         }
     }
 
     private var multimeterChart: some View {
         LabChartPanel(
-            title: "Historique multimètre",
-            subtitle: selectedMultimeterSession?.title ?? "Session",
+            title: t("Historique multimètre", "Multimeter history"),
+            subtitle: selectedMultimeterSession?.title ?? t("Session", "Session"),
             liveValue: selectedMultimeterValueText,
-            liveSecondary: "\(selectedMultimeterLastSeenText) • \(selectedMultimeterSession?.events.count ?? 0) évts",
+            liveSecondary: "\(selectedMultimeterLastSeenText) • \(selectedMultimeterSession?.events.count ?? 0) \(t("évts", "events"))",
             unit: selectedMultimeterSession?.unit.isEmpty == false ? (selectedMultimeterSession?.unit ?? "-") : "-",
             primary: model.filteredMultimeterHistory(for: effectiveMultimeterFunction),
             primaryTint: selectedMultimeterTint,
-            primaryLabel: "Lecture",
+            primaryLabel: t("Lecture", "Reading"),
             emphasize: true,
             badges: [
-                ChartBadge(text: selectedMultimeterSession?.title ?? "Multimètre", tint: selectedMultimeterTint),
-                ChartBadge(text: model.multimeterFunction == effectiveMultimeterFunction ? "Live actif" : "Session archivée", tint: model.multimeterFunction == effectiveMultimeterFunction ? AppPalette.success : AppPalette.scopeShell, foreground: model.multimeterFunction == effectiveMultimeterFunction ? .white : AppPalette.darkText),
+                ChartBadge(text: selectedMultimeterSession?.title ?? t("Multimètre", "Multimeter"), tint: selectedMultimeterTint),
+                ChartBadge(text: model.multimeterFunction == effectiveMultimeterFunction ? t("Live actif", "Live active") : t("Session archivée", "Archived session"), tint: model.multimeterFunction == effectiveMultimeterFunction ? AppPalette.success : AppPalette.scopeShell, foreground: model.multimeterFunction == effectiveMultimeterFunction ? .white : AppPalette.darkText),
                 stabilityBadge(for: model.filteredMultimeterHistory(for: effectiveMultimeterFunction), unit: selectedMultimeterSession?.unit ?? "-", threshold: multimeterThreshold(for: effectiveMultimeterFunction))
             ],
-            emptyTitle: "Pas de lecture distante disponible",
-            emptyBody: "Le firmware expose le mode, mais pas de valeur SCPI exploitable pour cette fonction."
+            emptyTitle: t("Pas de lecture distante disponible", "No remote reading available"),
+            emptyBody: t("Le firmware expose le mode, mais pas de valeur SCPI exploitable pour cette fonction.", "Firmware exposes the mode, but no usable SCPI reading is available for this function.")
         )
     }
 
     private var multimeterHistoryList: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Historique de session")
+                Text(t("Historique de session", "Session history"))
                     .font(.headline)
                     .foregroundStyle(AppPalette.textPrimary)
                 Spacer()
-                Text("\(selectedMultimeterSession?.events.count ?? 0) évts")
+                Text("\(selectedMultimeterSession?.events.count ?? 0) \(t("évts", "events"))")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(AppPalette.textMuted)
             }
@@ -781,22 +805,22 @@ struct ContentView: View {
         if let raw = selectedMultimeterSession?.lastRawReading, !raw.isEmpty {
             return raw
         }
-        return "Aucune lecture"
+        return t("Aucune lecture", "No reading")
     }
 
     private var selectedMultimeterLastSeenText: String {
-        guard let date = selectedMultimeterSession?.lastTimestamp else { return "Jamais vu" }
+        guard let date = selectedMultimeterSession?.lastTimestamp else { return t("Jamais vu", "Never seen") }
         return DateFormatter.localizedString(from: date, dateStyle: .none, timeStyle: .medium)
     }
 
     private var selectedMultimeterDescription: String {
         if let raw = selectedMultimeterSession?.lastRawReading, raw.uppercased().contains("OL") {
-            return "Circuit ouvert détecté. Les événements OL sont désormais conservés dans l’historique de session, et les vraies mesures de résistance alimentent le graphe dès qu’une valeur numérique apparaît."
+            return t("Circuit ouvert détecté. Les événements OL sont désormais conservés dans l’historique de session, et les vraies mesures de résistance alimentent le graphe dès qu’une valeur numérique apparaît.", "Open circuit detected. OL events are now preserved in session history, and real resistance measurements feed the chart as soon as a numeric value appears.")
         }
         if model.multimeterFunction == effectiveMultimeterFunction {
-            return "Mode détecté en face avant. Les données s’actualisent sur ce panneau en temps réel."
+            return t("Mode détecté en face avant. Les données s’actualisent sur ce panneau en temps réel.", "Mode detected from the front panel. Data updates in real time on this panel.")
         }
-        return "Vue d’historique de session. Ce mode n’est pas actif actuellement, mais tu peux revoir ses lectures et exporter ses données."
+        return t("Vue d’historique de session. Ce mode n’est pas actif actuellement, mais tu peux revoir ses lectures et exporter ses données.", "Session history view. This mode is not currently active, but you can review its readings and export its data.")
     }
 
     private var selectedMultimeterTint: Color {
@@ -817,17 +841,17 @@ struct ContentView: View {
 
     private var voltageChartPanel: some View {
         LabChartPanel(
-            title: "Sortie tension",
-            subtitle: "Mesurée + consigne",
+            title: t("Sortie tension", "Output voltage"),
+            subtitle: t("Mesurée + consigne", "Measured + setpoint"),
             liveValue: model.measuredVoltageText,
-            liveSecondary: "Set \(model.programmedVoltageText)",
+            liveSecondary: "\(t("Set", "Set")) \(model.programmedVoltageText)",
             unit: "V",
             primary: model.filteredVoltageHistory,
             primaryTint: AppPalette.voltage,
-            primaryLabel: "Mesurée",
+            primaryLabel: t("Mesurée", "Measured"),
             reference: model.filteredVoltageSetpointHistory,
             referenceTint: AppPalette.referenceVoltage,
-            referenceLabel: "Consigne",
+            referenceLabel: t("Consigne", "Setpoint"),
             emphasize: true,
             badges: [
                 regulationBadge,
@@ -839,17 +863,17 @@ struct ContentView: View {
 
     private var currentChartPanel: some View {
         LabChartPanel(
-            title: "Sortie courant",
-            subtitle: "Mesuré + consigne",
+            title: t("Sortie courant", "Output current"),
+            subtitle: t("Mesuré + consigne", "Measured + setpoint"),
             liveValue: model.measuredCurrentText,
-            liveSecondary: "Set \(model.programmedCurrentText)",
+            liveSecondary: "\(t("Set", "Set")) \(model.programmedCurrentText)",
             unit: "A",
             primary: model.filteredCurrentHistory,
             primaryTint: AppPalette.current,
-            primaryLabel: "Mesuré",
+            primaryLabel: t("Mesuré", "Measured"),
             reference: model.filteredCurrentSetpointHistory,
             referenceTint: AppPalette.referenceCurrent,
-            referenceLabel: "Consigne",
+            referenceLabel: t("Consigne", "Setpoint"),
             badges: [
                 outputBadge,
                 stabilityBadge(for: model.filteredCurrentHistory, unit: "A", threshold: 0.02),
@@ -860,14 +884,14 @@ struct ContentView: View {
 
     private var powerChartPanel: some View {
         LabChartPanel(
-            title: "Puissance",
-            subtitle: "Mesure instantanée",
+            title: t("Puissance", "Power"),
+            subtitle: t("Mesure instantanée", "Instantaneous measurement"),
             liveValue: model.measuredPowerText,
-            liveSecondary: "\(model.outputEnabled ? "Output ON" : "Output OFF") • \(model.operatingModeText)",
+            liveSecondary: "\(model.outputEnabled ? t("Sortie ON", "Output ON") : t("Sortie OFF", "Output OFF")) • \(model.operatingModeText)",
             unit: "W",
             primary: model.filteredPowerHistory,
             primaryTint: AppPalette.warning,
-            primaryLabel: "Puissance",
+            primaryLabel: t("Puissance", "Power"),
             badges: [
                 outputBadge,
                 stabilityBadge(for: model.filteredPowerHistory, unit: "W", threshold: 0.08),
@@ -878,7 +902,7 @@ struct ContentView: View {
 
     private var outputBadge: ChartBadge {
         ChartBadge(
-            text: model.outputEnabled ? "Output ON" : "Output OFF",
+            text: model.outputEnabled ? t("Sortie ON", "Output ON") : t("Sortie OFF", "Output OFF"),
             tint: model.outputEnabled ? AppPalette.success : AppPalette.danger
         )
     }
@@ -912,13 +936,13 @@ struct ContentView: View {
     private func stabilityBadge(for samples: [HistorySample], unit: String, threshold: Double) -> ChartBadge {
         let recent = samples.sorted { $0.timestamp < $1.timestamp }.suffix(6).map(\.value)
         guard recent.count >= 3 else {
-            return ChartBadge(text: "Acquisition", tint: AppPalette.scopeShell, foreground: AppPalette.darkText)
+            return ChartBadge(text: t("Acquisition", "Acquisition"), tint: AppPalette.scopeShell, foreground: AppPalette.darkText)
         }
 
         let spread = (recent.max() ?? 0) - (recent.min() ?? 0)
         let stable = spread <= threshold
         return ChartBadge(
-            text: stable ? "Stable" : "Spike",
+            text: stable ? t("Stable", "Stable") : t("Spike", "Spike"),
             tint: stable ? AppPalette.success : AppPalette.warning
         )
     }
@@ -981,17 +1005,17 @@ struct ContentView: View {
 
     private var automationCommandsHelp: String {
         """
-        Commandes disponibles:
-        wait <secondes>
+        \(t("Commandes disponibles", "Available commands")):
+        \(t("wait <secondes>", "wait <seconds>"))
         output on|off
-        voltage <valeur>
-        current <valeur>
-        ovp <valeur>
-        ocp <valeur>
+        \(t("voltage <valeur>", "voltage <value>"))
+        \(t("current <valeur>", "current <value>"))
+        \(t("ovp <valeur>", "ovp <value>"))
+        \(t("ocp <valeur>", "ocp <value>"))
         preset <1-4>
         poll
 
-        Exemple:
+        \(t("Exemple", "Example")):
         output on
         voltage 5.000
         current 1.000
@@ -1070,6 +1094,7 @@ private struct LabeledValue: View {
 }
 
 private struct LiveSourceControl: View {
+    @EnvironmentObject private var model: AppModel
     let title: String
     let readback: String
     @Binding var sliderValue: Double
@@ -1084,6 +1109,10 @@ private struct LiveSourceControl: View {
     let decrement: () -> Void
     let increment: () -> Void
 
+    private func t(_ french: String, _ english: String) -> String {
+        model.t(french, english)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title.uppercased())
@@ -1091,7 +1120,7 @@ private struct LiveSourceControl: View {
                 .tracking(0.8)
                 .foregroundStyle(AppPalette.textMuted)
 
-            Text("Actuel: \(readback)")
+            Text("\(t("Actuel", "Current")): \(readback)")
                 .font(.caption)
                 .foregroundStyle(AppPalette.textMuted)
 
@@ -1162,12 +1191,17 @@ private struct QuickStepButton: View {
 }
 
 private struct MultimeterModeTab: View {
+    @EnvironmentObject private var model: AppModel
     let title: String
     let subtitle: String
     let tint: Color
     let isSelected: Bool
     let isActive: Bool
     let hasData: Bool
+
+    private func t(_ french: String, _ english: String) -> String {
+        model.t(french, english)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -1181,7 +1215,7 @@ private struct MultimeterModeTab: View {
                     .lineLimit(1)
             }
 
-            Text(isActive ? "Actif • \(subtitle)" : (hasData ? "Session • \(subtitle)" : "Inactif • \(subtitle)"))
+            Text(isActive ? "\(t("Actif", "Active")) • \(subtitle)" : (hasData ? "\(t("Session", "Session")) • \(subtitle)" : "\(t("Inactif", "Inactive")) • \(subtitle)"))
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundStyle(isSelected ? Color.white.opacity(0.82) : AppPalette.textMuted)
                 .lineLimit(1)
@@ -1268,9 +1302,14 @@ private struct MultimeterReadingRow: View {
 }
 
 private struct PresetCard: View {
+    @EnvironmentObject private var model: AppModel
     let preset: AppPreset
     let apply: () -> Void
     let capture: () -> Void
+
+    private func t(_ french: String, _ english: String) -> String {
+        model.t(french, english)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1279,7 +1318,7 @@ private struct PresetCard: View {
                     .font(.headline.weight(.bold))
                     .foregroundStyle(AppPalette.textPrimary)
                 Spacer()
-                Button("Save", action: capture)
+                Button(t("Sauver", "Save"), action: capture)
                     .buttonStyle(ChipButtonStyle())
             }
 
@@ -1291,7 +1330,7 @@ private struct PresetCard: View {
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(AppPalette.textMuted)
 
-            Button("Recall", action: apply)
+            Button(t("Rappeler", "Recall"), action: apply)
                 .buttonStyle(SoftButtonStyle(expand: true))
         }
         .padding(12)
@@ -1373,6 +1412,7 @@ private struct TranscriptRow: View {
 }
 
 private struct LabChartPanel: View {
+    @EnvironmentObject private var model: AppModel
     let title: String
     let subtitle: String
     var liveValue: String? = nil
@@ -1383,14 +1423,18 @@ private struct LabChartPanel: View {
     let primaryLabel: String
     var reference: [HistorySample] = []
     var referenceTint: Color = AppPalette.scopeMuted
-    var referenceLabel: String = "Référence"
+    var referenceLabel: String = "Reference"
     var emphasize = false
     var badges: [ChartBadge] = []
-    var emptyTitle = "En attente de données"
-    var emptyBody = "Le graphe se remplit pendant le polling."
+    var emptyTitle = "Awaiting data"
+    var emptyBody = "The chart fills while polling is active."
 
     private var orderedPrimary: [HistorySample] { primary.sorted { $0.timestamp < $1.timestamp } }
     private var orderedReference: [HistorySample] { reference.sorted { $0.timestamp < $1.timestamp } }
+
+    private func t(_ french: String, _ english: String) -> String {
+        model.t(french, english)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1444,20 +1488,20 @@ private struct LabChartPanel: View {
                 ZStack(alignment: .topLeading) {
                     Chart {
                         if let lastPrimary = orderedPrimary.last {
-                            RuleMark(y: .value("Dernier", lastPrimary.value))
+                            RuleMark(y: .value(t("Dernier", "Latest"), lastPrimary.value))
                                 .foregroundStyle(primaryTint.opacity(0.22))
                                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 5]))
                         }
 
                         if let lastReference = orderedReference.last {
-                            RuleMark(y: .value("Consigne", lastReference.value))
+                            RuleMark(y: .value(t("Consigne", "Setpoint"), lastReference.value))
                                 .foregroundStyle(referenceTint.opacity(0.18))
                                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 6]))
                         }
 
                         ForEach(orderedPrimary) { sample in
                             AreaMark(
-                                x: .value("Temps", sample.timestamp),
+                                x: .value(t("Temps", "Time"), sample.timestamp),
                                 y: .value(unit, sample.value)
                             )
                             .interpolationMethod(.stepCenter)
@@ -1472,7 +1516,7 @@ private struct LabChartPanel: View {
 
                         ForEach(orderedPrimary) { sample in
                             LineMark(
-                                x: .value("Temps", sample.timestamp),
+                                x: .value(t("Temps", "Time"), sample.timestamp),
                                 y: .value(unit, sample.value)
                             )
                             .interpolationMethod(.stepCenter)
@@ -1482,7 +1526,7 @@ private struct LabChartPanel: View {
 
                         ForEach(orderedReference) { sample in
                             LineMark(
-                                x: .value("Temps", sample.timestamp),
+                                x: .value(t("Temps", "Time"), sample.timestamp),
                                 y: .value(unit, sample.value)
                             )
                             .interpolationMethod(.stepCenter)
@@ -1492,7 +1536,7 @@ private struct LabChartPanel: View {
 
                         if let lastPrimary = orderedPrimary.last {
                             PointMark(
-                                x: .value("Temps", lastPrimary.timestamp),
+                                x: .value(t("Temps", "Time"), lastPrimary.timestamp),
                                 y: .value(unit, lastPrimary.value)
                             )
                             .foregroundStyle(primaryTint)
@@ -1501,7 +1545,7 @@ private struct LabChartPanel: View {
 
                         if let lastReference = orderedReference.last {
                             PointMark(
-                                x: .value("Temps", lastReference.timestamp),
+                                x: .value(t("Temps", "Time"), lastReference.timestamp),
                                 y: .value(unit, lastReference.value)
                             )
                             .foregroundStyle(referenceTint)
@@ -1547,11 +1591,11 @@ private struct LabChartPanel: View {
             }
 
             HStack(spacing: 8) {
-                StatChip(label: "Min", value: statString(minValue))
-                StatChip(label: "Max", value: statString(maxValue))
-                StatChip(label: "Moy", value: statString(avgValue))
+                StatChip(label: t("Min", "Min"), value: statString(minValue))
+                StatChip(label: t("Max", "Max"), value: statString(maxValue))
+                StatChip(label: t("Moy", "Avg"), value: statString(avgValue))
                 Spacer()
-                StatChip(label: "Dernier", value: statString(orderedPrimary.last?.value ?? 0))
+                StatChip(label: t("Dernier", "Latest"), value: statString(orderedPrimary.last?.value ?? 0))
             }
         }
         .padding(14)
@@ -1836,9 +1880,14 @@ private struct TimeWindowButtonStyle: ButtonStyle {
 }
 
 private struct OutputToggleControl: View {
+    @EnvironmentObject private var model: AppModel
     let isOn: Bool
     let disabled: Bool
     let action: (Bool) -> Void
+
+    private func t(_ french: String, _ english: String) -> String {
+        model.t(french, english)
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -1864,10 +1913,10 @@ private struct OutputToggleControl: View {
                     .shadow(color: (isOn ? AppPalette.success : AppPalette.danger).opacity(0.28), radius: 10, y: 4)
 
                 HStack(spacing: 0) {
-                    outputSegment(title: "Activer", icon: "bolt.fill", active: isOn) {
+                    outputSegment(title: t("Activer", "Enable"), icon: "bolt.fill", active: isOn) {
                         action(true)
                     }
-                    outputSegment(title: "Couper", icon: "bolt.slash.fill", active: !isOn) {
+                    outputSegment(title: t("Couper", "Disable"), icon: "bolt.slash.fill", active: !isOn) {
                         action(false)
                     }
                 }

@@ -8,6 +8,19 @@ struct HistorySample: Identifiable {
     let value: Double
 }
 
+enum AppLanguage: String {
+    case french
+    case english
+}
+
+enum AppLanguagePreference: String, CaseIterable, Identifiable {
+    case system
+    case french
+    case english
+
+    var id: String { rawValue }
+}
+
 struct SCPITranscriptEntry: Identifiable {
     enum Direction {
         case command
@@ -21,14 +34,22 @@ struct SCPITranscriptEntry: Identifiable {
     let text: String
 }
 
-enum HistoryWindow: String, CaseIterable, Identifiable {
-    case thirtySeconds = "30 s"
-    case twoMinutes = "2 min"
-    case fiveMinutes = "5 min"
-    case fifteenMinutes = "15 min"
-    case all = "Tout"
+enum HistoryWindow: CaseIterable, Identifiable {
+    case thirtySeconds
+    case twoMinutes
+    case fiveMinutes
+    case fifteenMinutes
+    case all
 
-    var id: String { rawValue }
+    var id: String {
+        switch self {
+        case .thirtySeconds: "thirtySeconds"
+        case .twoMinutes: "twoMinutes"
+        case .fiveMinutes: "fiveMinutes"
+        case .fifteenMinutes: "fifteenMinutes"
+        case .all: "all"
+        }
+    }
 
     var duration: TimeInterval? {
         switch self {
@@ -37,6 +58,16 @@ enum HistoryWindow: String, CaseIterable, Identifiable {
         case .fiveMinutes: 300
         case .fifteenMinutes: 900
         case .all: nil
+        }
+    }
+
+    func title(_ language: AppLanguage) -> String {
+        switch self {
+        case .thirtySeconds: "30 s"
+        case .twoMinutes: "2 min"
+        case .fiveMinutes: "5 min"
+        case .fifteenMinutes: "15 min"
+        case .all: language == .french ? "Tout" : "All"
         }
     }
 }
@@ -155,7 +186,13 @@ final class AppModel: ObservableObject {
         }
     }
     @Published var automationRunning = false
-    @Published var automationStatus = "Pret"
+    @Published var automationStatus = "Ready"
+    @Published var languagePreference: AppLanguagePreference = .system {
+        didSet {
+            UserDefaults.standard.set(languagePreference.rawValue, forKey: Self.languagePreferenceDefaultsKey)
+            refreshMultimeterSessionTitles()
+        }
+    }
 
     @Published var scpiCommandInput = ""
     @Published var scpiTranscript: [SCPITranscriptEntry] = []
@@ -185,10 +222,42 @@ final class AppModel: ObservableObject {
         presets = Self.loadPresets()
         automationScript = UserDefaults.standard.string(forKey: Self.automationScriptDefaultsKey) ?? Self.defaultAutomationScript
         multimeterSessions = Self.defaultMultimeterSessions()
+        if let saved = UserDefaults.standard.string(forKey: Self.languagePreferenceDefaultsKey),
+           let preference = AppLanguagePreference(rawValue: saved) {
+            languagePreference = preference
+        }
+        refreshMultimeterSessionTitles()
+        automationStatus = t("Prêt", "Ready")
+    }
+
+    var currentLanguage: AppLanguage {
+        switch languagePreference {
+        case .system:
+            Self.detectSystemLanguage()
+        case .french:
+            .french
+        case .english:
+            .english
+        }
+    }
+
+    func t(_ french: String, _ english: String) -> String {
+        currentLanguage == .french ? french : english
+    }
+
+    func languagePreferenceTitle(_ preference: AppLanguagePreference) -> String {
+        switch preference {
+        case .system:
+            t("Système", "System")
+        case .french:
+            "Français"
+        case .english:
+            "English"
+        }
     }
 
     var connectionSummary: String {
-        isConnected ? "Connecte sur \(selectedPort)" : "Aucune connexion active"
+        isConnected ? t("Connecté sur \(selectedPort)", "Connected to \(selectedPort)") : t("Aucune connexion active", "No active connection")
     }
 
     var programmedVoltageText: String { format(programmedVoltage, unit: "V") }
@@ -200,47 +269,37 @@ final class AppModel: ObservableObject {
     var measuredPowerText: String { format(measuredPower, unit: "W") }
 
     var multimeterValueText: String {
-        guard let multimeterValue else { return "Aucune lecture distante" }
+        guard let multimeterValue else { return t("Aucune lecture distante", "No remote reading") }
         return format(multimeterValue, unit: multimeterUnit)
     }
 
     var multimeterModeTitle: String {
-        switch multimeterFunction.uppercased() {
-        case "VOLT:DC": "Tension DC"
-        case "VOLT:AC": "Tension AC"
-        case "CURR:DC": "Courant DC"
-        case "CURR:AC": "Courant AC"
-        case "RES": "Resistance"
-        case "CONT": "Continuite"
-        case "DIOD": "Diode"
-        case "CAP": "Capacitance"
-        default: multimeterFunction.isEmpty ? "Mode inconnu" : multimeterFunction
-        }
+        Self.multimeterTitle(for: multimeterFunction, language: currentLanguage)
     }
 
     var multimeterCapabilitiesText: String {
         if multimeterValue == nil {
-            return "Le firmware remonte le mode du multimetre, mais pas de lecture distante exploitable pour ce mode."
+            return t("Le firmware remonte le mode du multimètre, mais pas de lecture distante exploitable pour ce mode.", "Firmware reports the multimeter mode, but no usable remote reading is available for this mode.")
         }
-        return "Mode synchronise depuis la face avant. Lecture distante active."
+        return t("Mode synchronisé depuis la face avant. Lecture distante active.", "Mode synchronized from the front panel. Remote reading is active.")
     }
 
     var multimeterRemoteControlText: String {
-        "Le changement de mode depuis l'app n'est pas fiable avec ce firmware FV:V2.0.0."
+        t("Le changement de mode depuis l'app n'est pas fiable avec ce firmware FV:V2.0.0.", "Changing mode from the app is not reliable with firmware FV:V2.0.0.")
     }
 
     var operatingModeText: String {
         switch operatingModeCode {
-        case 0: "Standby"
+        case 0: t("Veille", "Standby")
         case 1: "CV"
         case 2: "CC"
-        case 3: "Fault"
-        default: "Mode \(operatingModeCode)"
+        case 3: t("Défaut", "Fault")
+        default: t("Mode \(operatingModeCode)", "Mode \(operatingModeCode)")
         }
     }
 
     var lastRefreshText: String {
-        guard let lastRefresh else { return "Jamais" }
+        guard let lastRefresh else { return t("Jamais", "Never") }
         return Self.timeFormatter.string(from: lastRefresh)
     }
 
@@ -301,7 +360,7 @@ final class AppModel: ObservableObject {
 
     func connect() async {
         guard !selectedPort.isEmpty else {
-            presentError("Aucun port serie selectionne.")
+            presentError(t("Aucun port série sélectionné.", "No serial port selected."))
             return
         }
 
@@ -311,7 +370,7 @@ final class AppModel: ObservableObject {
         do {
             try await device.open(path: selectedPort)
             identity = try await device.query("*idn?")
-            appendTranscript(.info, "Connexion ouverte sur \(selectedPort)")
+            appendTranscript(.info, t("Connexion ouverte sur \(selectedPort)", "Connection opened on \(selectedPort)"))
             appendTranscript(.response, identity)
             isConnected = true
             clearHistories()
@@ -328,7 +387,7 @@ final class AppModel: ObservableObject {
         pollTask?.cancel()
         pollTask = nil
         await device.close()
-        appendTranscript(.info, "Connexion fermee")
+        appendTranscript(.info, t("Connexion fermée", "Connection closed"))
         automationTask?.cancel()
         automationTask = nil
         for task in liveCommitTasks.values {
@@ -336,7 +395,7 @@ final class AppModel: ObservableObject {
         }
         liveCommitTasks.removeAll()
         automationRunning = false
-        automationStatus = "Arrete"
+        automationStatus = t("Arrêté", "Stopped")
         isConnected = false
         identity = ""
         outputEnabled = false
@@ -360,7 +419,7 @@ final class AppModel: ObservableObject {
     func applyVoltage() async {
         guard isConnected else { return }
         guard let value = Self.parseNumber(pendingVoltage), value >= 0, value <= 30 else {
-            presentError("La tension doit etre comprise entre 0 et 30 V.")
+            presentError(t("La tension doit être comprise entre 0 et 30 V.", "Voltage must be between 0 and 30 V."))
             return
         }
 
@@ -372,7 +431,7 @@ final class AppModel: ObservableObject {
     func applyCurrent() async {
         guard isConnected else { return }
         guard let value = Self.parseNumber(pendingCurrent), value >= 0, value <= 10 else {
-            presentError("Le courant doit etre compris entre 0 et 10 A.")
+            presentError(t("Le courant doit être compris entre 0 et 10 A.", "Current must be between 0 and 10 A."))
             return
         }
 
@@ -384,7 +443,7 @@ final class AppModel: ObservableObject {
     func applyVoltageLimit() async {
         guard isConnected else { return }
         guard let value = Self.parseNumber(pendingVoltageLimit), value >= 0, value <= 61 else {
-            presentError("La limite de tension doit etre comprise entre 0 et 61 V.")
+            presentError(t("La limite de tension doit être comprise entre 0 et 61 V.", "Voltage limit must be between 0 and 61 V."))
             return
         }
 
@@ -396,7 +455,7 @@ final class AppModel: ObservableObject {
     func applyCurrentLimit() async {
         guard isConnected else { return }
         guard let value = Self.parseNumber(pendingCurrentLimit), value >= 0, value <= 10.1 else {
-            presentError("La limite de courant doit etre comprise entre 0 et 10.1 A.")
+            presentError(t("La limite de courant doit être comprise entre 0 et 10.1 A.", "Current limit must be between 0 and 10.1 A."))
             return
         }
 
@@ -497,7 +556,7 @@ final class AppModel: ObservableObject {
         presets[index].voltageLimit = voltageLimit
         presets[index].currentLimit = currentLimit
         persistPresets()
-        appendTranscript(.info, "Preset \(presets[index].name) capturé depuis l'etat courant")
+        appendTranscript(.info, t("Preset \(presets[index].name) capturé depuis l'état courant", "Preset \(presets[index].name) captured from current state"))
     }
 
     func applyPreset(id: Int) async {
@@ -535,7 +594,7 @@ final class AppModel: ObservableObject {
             if let response = try await device.sendRaw(command) {
                 appendTranscript(.response, response)
             } else {
-                appendTranscript(.info, "Commande envoyee")
+                appendTranscript(.info, t("Commande envoyée", "Command sent"))
             }
             scpiCommandInput = ""
             let state = try await device.readState()
@@ -557,10 +616,10 @@ final class AppModel: ObservableObject {
 
         do {
             try csv.write(to: url, atomically: true, encoding: .utf8)
-            appendTranscript(.info, "CSV exporte vers \(url.path)")
-            showBanner("CSV exporte", style: .info)
+            appendTranscript(.info, t("CSV exporté vers \(url.path)", "CSV exported to \(url.path)"))
+            showBanner(t("CSV exporté", "CSV exported"), style: .info)
         } catch {
-            presentError("Export CSV impossible: \(error.localizedDescription)")
+            presentError(t("Export CSV impossible: \(error.localizedDescription)", "CSV export failed: \(error.localizedDescription)"))
         }
     }
 
@@ -585,7 +644,7 @@ final class AppModel: ObservableObject {
 
     func exportMultimeterCSV(function: String) {
         guard let session = multimeterSession(for: function) else {
-            presentError("Aucune session multimètre disponible pour ce mode.")
+            presentError(t("Aucune session multimètre disponible pour ce mode.", "No multimeter session available for this mode."))
             return
         }
 
@@ -600,16 +659,16 @@ final class AppModel: ObservableObject {
 
         do {
             try csv.write(to: url, atomically: true, encoding: .utf8)
-            appendTranscript(.info, "CSV multimètre exporté vers \(url.path)")
-            showBanner("CSV multimètre exporté", style: .info)
+            appendTranscript(.info, t("CSV multimètre exporté vers \(url.path)", "Multimeter CSV exported to \(url.path)"))
+            showBanner(t("CSV multimètre exporté", "Multimeter CSV exported"), style: .info)
         } catch {
-            presentError("Export CSV multimètre impossible: \(error.localizedDescription)")
+            presentError(t("Export CSV multimètre impossible: \(error.localizedDescription)", "Multimeter CSV export failed: \(error.localizedDescription)"))
         }
     }
 
     func startAutomationScript() {
         guard isConnected else {
-            presentError("Connecte l'alimentation avant de lancer un script.")
+            presentError(t("Connecte l'alimentation avant de lancer un script.", "Connect the power supply before starting a script."))
             return
         }
 
@@ -622,14 +681,14 @@ final class AppModel: ObservableObject {
         }
 
         guard !commands.isEmpty else {
-            presentError("Le script est vide.")
+            presentError(t("Le script est vide.", "The script is empty."))
             return
         }
 
         automationTask?.cancel()
         automationRunning = true
-        automationStatus = "Script lance"
-        appendTranscript(.info, "Automation lancee avec \(commands.count) etapes")
+        automationStatus = t("Script lancé", "Script started")
+        appendTranscript(.info, t("Automatisation lancée avec \(commands.count) étapes", "Automation started with \(commands.count) steps"))
 
         automationTask = Task { [weak self] in
             guard let self else { return }
@@ -638,28 +697,28 @@ final class AppModel: ObservableObject {
                 for command in commands {
                     try Task.checkCancellation()
                     await MainActor.run {
-                        self.automationStatus = Self.describe(command)
+                        self.automationStatus = self.describe(command)
                     }
                     try await self.executeAutomationCommand(command)
                 }
 
                 await MainActor.run {
                     self.automationRunning = false
-                    self.automationStatus = "Termine"
-                    self.showBanner("Script termine", style: .info)
+                    self.automationStatus = self.t("Terminé", "Completed")
+                    self.showBanner(self.t("Script terminé", "Script completed"), style: .info)
                     self.automationTask = nil
                 }
             } catch is CancellationError {
                 await MainActor.run {
                     self.automationRunning = false
-                    self.automationStatus = "Arrete"
-                    self.appendTranscript(.info, "Automation annulee")
+                    self.automationStatus = self.t("Arrêté", "Stopped")
+                    self.appendTranscript(.info, self.t("Automatisation annulée", "Automation cancelled"))
                     self.automationTask = nil
                 }
             } catch {
                 await MainActor.run {
                     self.automationRunning = false
-                    self.automationStatus = "Erreur"
+                    self.automationStatus = self.t("Erreur", "Error")
                     self.presentError(error.localizedDescription)
                     self.automationTask = nil
                 }
@@ -671,7 +730,7 @@ final class AppModel: ObservableObject {
         automationTask?.cancel()
         automationTask = nil
         automationRunning = false
-        automationStatus = "Arrete"
+        automationStatus = t("Arrêté", "Stopped")
     }
 
     private func performWrite(commandDescription: String, operation: @escaping @Sendable () async throws -> Void) async {
@@ -682,7 +741,7 @@ final class AppModel: ObservableObject {
 
         do {
             try await operation()
-            appendTranscript(.info, "Commande appliquee")
+            appendTranscript(.info, t("Commande appliquée", "Command applied"))
             let state = try await device.readState()
             update(state: state)
         } catch {
@@ -803,7 +862,7 @@ final class AppModel: ObservableObject {
     private func presentError(_ message: String) {
         lastError = message
         showBanner(message, style: .error)
-        appendTranscript(.info, "Erreur: \(message)")
+        appendTranscript(.info, "\(t("Erreur", "Error")): \(message)")
     }
 
     func dismissBanner() {
@@ -912,17 +971,17 @@ final class AppModel: ObservableObject {
             switch keyword {
             case "wait":
                 guard parts.count == 2, let seconds = Double(parts[1]), seconds >= 0 else {
-                    throw automationError(lineNumber, "Syntaxe attendue: wait <secondes>")
+                    throw automationError(lineNumber, t("Syntaxe attendue: wait <secondes>", "Expected syntax: wait <seconds>"))
                 }
                 commands.append(.init(sourceLine: lineNumber, action: .wait(seconds)))
             case "output":
                 guard parts.count == 2 else {
-                    throw automationError(lineNumber, "Syntaxe attendue: output on|off")
+                    throw automationError(lineNumber, t("Syntaxe attendue: output on|off", "Expected syntax: output on|off"))
                 }
                 switch parts[1].lowercased() {
                 case "on": commands.append(.init(sourceLine: lineNumber, action: .output(true)))
                 case "off": commands.append(.init(sourceLine: lineNumber, action: .output(false)))
-                default: throw automationError(lineNumber, "Valeur output invalide, utilise on ou off")
+                default: throw automationError(lineNumber, t("Valeur output invalide, utilise on ou off", "Invalid output value, use on or off"))
                 }
             case "voltage":
                 commands.append(.init(sourceLine: lineNumber, action: .voltage(try parseAutomationValue(parts, line: lineNumber, label: "voltage"))))
@@ -934,13 +993,13 @@ final class AppModel: ObservableObject {
                 commands.append(.init(sourceLine: lineNumber, action: .currentLimit(try parseAutomationValue(parts, line: lineNumber, label: "ocp"))))
             case "preset":
                 guard parts.count == 2, let presetId = Int(parts[1]), presets.contains(where: { $0.id == presetId }) else {
-                    throw automationError(lineNumber, "Preset invalide, utilise 1 a \(presets.count)")
+                    throw automationError(lineNumber, t("Preset invalide, utilise 1 à \(presets.count)", "Invalid preset, use 1 to \(presets.count)"))
                 }
                 commands.append(.init(sourceLine: lineNumber, action: .preset(presetId)))
             case "poll":
                 commands.append(.init(sourceLine: lineNumber, action: .poll))
             default:
-                throw automationError(lineNumber, "Commande inconnue: \(keyword)")
+                throw automationError(lineNumber, t("Commande inconnue: \(keyword)", "Unknown command: \(keyword)"))
             }
         }
 
@@ -950,7 +1009,7 @@ final class AppModel: ObservableObject {
     private func executeAutomationCommand(_ command: AutomationScriptCommand) async throws {
         switch command.action {
         case .wait(let seconds):
-            appendTranscript(.info, "Automation wait \(Self.display(seconds)) s")
+            appendTranscript(.info, t("Automatisation wait \(Self.display(seconds)) s", "Automation wait \(Self.display(seconds)) s"))
             try await Task.sleep(for: .seconds(seconds))
         case .output(let enabled):
             await setOutput(enabled: enabled)
@@ -976,14 +1035,14 @@ final class AppModel: ObservableObject {
     private func parseAutomationValue(_ parts: [String], line: Int, label: String) throws -> Double {
         guard parts.count == 2,
               let value = Self.parseNumber(parts[1]) else {
-            throw automationError(line, "Syntaxe attendue: \(label) <valeur>")
+            throw automationError(line, t("Syntaxe attendue: \(label) <valeur>", "Expected syntax: \(label) <value>"))
         }
         return value
     }
 
     private func automationError(_ line: Int, _ message: String) -> NSError {
         NSError(domain: "KiprimAutomation", code: line, userInfo: [
-            NSLocalizedDescriptionKey: "Script ligne \(line): \(message)"
+            NSLocalizedDescriptionKey: t("Script ligne \(line): \(message)", "Script line \(line): \(message)")
         ])
     }
 
@@ -1005,7 +1064,7 @@ final class AppModel: ObservableObject {
 
     private func updateMultimeterSession(function: String, configuration: String, unit: String, value: Double?, rawReading: String?, timestamp: Date) {
         let normalized = normalizedMultimeterFunction(function)
-        let title = Self.multimeterTitle(for: normalized)
+        let title = Self.multimeterTitle(for: normalized, language: currentLanguage)
         let normalizedUnit = unit.isEmpty ? Self.multimeterUnit(for: normalized) : unit
         let rawText = normalizedMultimeterReading(rawReading, configuration: configuration, function: normalized)
 
@@ -1069,6 +1128,18 @@ final class AppModel: ObservableObject {
         currentSetpointHistory = []
         multimeterHistory = []
         multimeterSessions = Self.defaultMultimeterSessions()
+        refreshMultimeterSessionTitles()
+    }
+
+    private func refreshMultimeterSessionTitles() {
+        multimeterSessions = multimeterSessions.map { session in
+            var updated = session
+            updated.title = Self.multimeterTitle(for: session.function, language: currentLanguage)
+            if updated.unit.isEmpty {
+                updated.unit = Self.multimeterUnit(for: session.function)
+            }
+            return updated
+        }
     }
 
     private func persistPresets() {
@@ -1188,16 +1259,20 @@ final class AppModel: ObservableObject {
     }
 
     static func multimeterTitle(for function: String) -> String {
+        multimeterTitle(for: function, language: .french)
+    }
+
+    static func multimeterTitle(for function: String, language: AppLanguage) -> String {
         switch function.uppercased() {
-        case "VOLT:DC": "Tension DC"
-        case "VOLT:AC": "Tension AC"
-        case "CURR:DC": "Courant DC"
-        case "CURR:AC": "Courant AC"
-        case "RES": "Ohmmètre"
-        case "CONT": "Continuité"
-        case "DIOD": "Diode"
-        case "CAP": "Capacitance"
-        case "UNKNOWN": "Mode inconnu"
+        case "VOLT:DC": language == .french ? "Tension DC" : "DC Voltage"
+        case "VOLT:AC": language == .french ? "Tension AC" : "AC Voltage"
+        case "CURR:DC": language == .french ? "Courant DC" : "DC Current"
+        case "CURR:AC": language == .french ? "Courant AC" : "AC Current"
+        case "RES": language == .french ? "Ohmmètre" : "Ohmmeter"
+        case "CONT": language == .french ? "Continuité" : "Continuity"
+        case "DIOD": language == .french ? "Diode" : "Diode"
+        case "CAP": language == .french ? "Capacitance" : "Capacitance"
+        case "UNKNOWN": language == .french ? "Mode inconnu" : "Unknown mode"
         default: function
         }
     }
@@ -1234,11 +1309,12 @@ final class AppModel: ObservableObject {
     private static let selectedPortDefaultsKey = "kiprim.selectedSerialPort"
     private static let presetsDefaultsKey = "kiprim.appPresets"
     private static let automationScriptDefaultsKey = "kiprim.automationScript"
+    private static let languagePreferenceDefaultsKey = "kiprim.languagePreference"
     private static let maxHistorySamples = 720
     private static let maxTranscriptEntries = 60
     private static let supportedMultimeterFunctions = ["VOLT:DC", "VOLT:AC", "CURR:DC", "CURR:AC", "RES", "CONT", "DIOD", "CAP"]
     private static let defaultAutomationScript = """
-# Script timer simple
+# Simple timer script
 output on
 voltage 5.000
 current 1.000
@@ -1276,16 +1352,21 @@ output off
         return formatter
     }()
 
-    private static func describe(_ command: AutomationScriptCommand) -> String {
+    private static func detectSystemLanguage() -> AppLanguage {
+        let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
+        return preferred.hasPrefix("fr") ? .french : .english
+    }
+
+    private func describe(_ command: AutomationScriptCommand) -> String {
         switch command.action {
-        case .wait(let seconds): "Attente \(display(seconds)) s"
-        case .output(let enabled): enabled ? "Sortie ON" : "Sortie OFF"
-        case .voltage(let value): "Tension \(display(value)) V"
-        case .current(let value): "Courant \(display(value)) A"
-        case .voltageLimit(let value): "OVP \(display(value)) V"
-        case .currentLimit(let value): "OCP \(display(value)) A"
+        case .wait(let seconds): t("Attente \(Self.display(seconds)) s", "Wait \(Self.display(seconds)) s")
+        case .output(let enabled): enabled ? t("Sortie ON", "Output ON") : t("Sortie OFF", "Output OFF")
+        case .voltage(let value): t("Tension \(Self.display(value)) V", "Voltage \(Self.display(value)) V")
+        case .current(let value): t("Courant \(Self.display(value)) A", "Current \(Self.display(value)) A")
+        case .voltageLimit(let value): "OVP \(Self.display(value)) V"
+        case .currentLimit(let value): "OCP \(Self.display(value)) A"
         case .preset(let id): "Preset M\(id)"
-        case .poll: "Lecture immediate"
+        case .poll: t("Lecture immédiate", "Poll now")
         }
     }
 }

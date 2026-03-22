@@ -35,19 +35,20 @@ enum KiprimSerialError: LocalizedError {
     case invalidResponse(String)
 
     var errorDescription: String? {
+        let french = (Locale.preferredLanguages.first?.lowercased() ?? "en").hasPrefix("fr")
         switch self {
         case let .openFailed(message):
-            return "Impossible d'ouvrir le port série: \(message)"
+            return french ? "Impossible d'ouvrir le port série: \(message)" : "Unable to open serial port: \(message)"
         case let .configureFailed(message):
-            return "Impossible de configurer le port série: \(message)"
+            return french ? "Impossible de configurer le port série: \(message)" : "Unable to configure serial port: \(message)"
         case .notConnected:
-            return "Aucun périphérique série connecté."
+            return french ? "Aucun périphérique série connecté." : "No serial device connected."
         case let .writeFailed(message):
-            return "Échec d'envoi de la commande: \(message)"
+            return french ? "Échec d'envoi de la commande: \(message)" : "Failed to send command: \(message)"
         case .timeout:
-            return "Temps d'attente dépassé pendant la lecture de la réponse."
+            return french ? "Temps d'attente dépassé pendant la lecture de la réponse." : "Timed out while waiting for the response."
         case let .invalidResponse(message):
-            return "Réponse inattendue du périphérique: \(message)"
+            return french ? "Réponse inattendue du périphérique: \(message)" : "Unexpected device response: \(message)"
         }
     }
 }
