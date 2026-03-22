@@ -1,5 +1,7 @@
 # Kiprim DC310Pro macOS Control App
 
+![KiprimControl screenshot](./screenshot.jpeg)
+
 Native macOS app in SwiftUI to control a `KIPRIM DC310Pro` bench power supply and monitor its integrated multimeter over USB serial.
 
 This project was built and tested against a real `DC310Pro` on macOS using the rear USB device port and the serial protocol exposed by the instrument.
